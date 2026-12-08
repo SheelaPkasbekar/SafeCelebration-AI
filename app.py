@@ -21,7 +21,7 @@ st.set_page_config(
 
 DB_PATH = os.getenv(
     "DB_PATH",
-    "safec elebration.db".replace(" ", "")
+    "safecelebration.db"
 )
 
 TRANSPORT_RATE = 1000
@@ -54,7 +54,10 @@ def valid_indian_mobile(phone):
 # ==================================================
 
 def db():
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(
+        DB_PATH,
+        check_same_thread=False
+    )
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -130,7 +133,6 @@ def init_db():
         );
         """)
 
-        # Safely add new fields to existing guest database.
         existing_columns = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(guests)")
@@ -153,7 +155,6 @@ def init_db():
                     f"ALTER TABLE guests ADD COLUMN {column} {definition}"
                 )
 
-        # Old bookings are not automatically charged for transport.
         conn.execute("""
             UPDATE guests
             SET
@@ -203,7 +204,9 @@ with st.sidebar:
         "New Year's Eve Celebration"
     )
 
-    st.caption("Demo mode · Records are stored in the application database.")
+    st.caption(
+        "Demo mode · Records are stored in the application database."
+    )
 
     page = st.radio(
         "Navigate",
@@ -224,15 +227,19 @@ with st.sidebar:
 
 if page == "Overview":
 
-    guests = rows("SELECT * FROM guests ORDER BY id DESC")
-    drivers = rows("SELECT * FROM drivers")
+    guests = rows(
+        "SELECT * FROM guests ORDER BY id DESC"
+    )
+
+    drivers = rows(
+        "SELECT * FROM drivers"
+    )
+
     alerts = rows("""
         SELECT * FROM alerts
         WHERE status != 'Resolved'
         ORDER BY id DESC
     """)
-
-    assignments = rows("SELECT * FROM assignments")
 
     total_bookings = len(guests)
 
@@ -252,10 +259,6 @@ if page == "Overview":
         int(g["transport_charge"] or 0) for g in guests
     )
 
-    driver_requests = sum(
-        int(g["driver_needed"] or 0) for g in guests
-    )
-
     available_drivers = sum(
         int(d["available"] or 0) for d in drivers
     )
@@ -267,12 +270,17 @@ if page == "Overview":
     c3.metric("Transport requests", transport_requests)
     c4.metric("Open SOS alerts", len(alerts))
 
-    st.subheader(f"{event_name} · Operations overview")
+    st.subheader(
+        f"{event_name} · Operations overview"
+    )
 
     a, b, c = st.columns(3)
 
     a.metric("Transport passengers", transport_people)
-    b.metric("Transport revenue", f"₹{transport_revenue:,}")
+    b.metric(
+        "Transport revenue",
+        f"₹{transport_revenue:,}"
+    )
     c.metric("Available drivers", available_drivers)
 
     st.markdown("### Latest guest registrations")
@@ -329,7 +337,7 @@ if page == "Overview":
     )
 
     st.caption(
-        "The transport revenue displayed is a calculated booking value, "
+        "Transport revenue is a calculated booking value, "
         "not proof of payment."
     )
 
@@ -340,9 +348,13 @@ if page == "Overview":
 
 elif page == "Guest registration":
 
-    st.subheader("Guest registration")
+    st.subheader("New Year Party Guest Registration")
 
-    st.markdown("### Guest details")
+    # STEP 1: PARTY SIZE
+
+    st.markdown(
+        "### 1. How many people are attending?"
+    )
 
     party = st.number_input(
         "Total number of people in this booking (including you)",
@@ -353,11 +365,63 @@ elif page == "Guest registration":
         key="registration_party"
     )
 
-    st.markdown("### Hotel transport service")
+    # STEP 2: BEVERAGE PREFERENCES
+
+    st.markdown("### 2. Beverage preferences")
+
+    st.caption(
+        "Please tell us how many guests prefer each type of beverage."
+    )
+
+    alcoholic_count = st.number_input(
+        "Guests preferring alcoholic beverages",
+        min_value=0,
+        max_value=30,
+        value=0,
+        step=1,
+        key="registration_alcoholic"
+    )
+
+    non_alcoholic_count = st.number_input(
+        "Guests preferring non-alcoholic beverages",
+        min_value=0,
+        max_value=30,
+        value=int(party),
+        step=1,
+        key="registration_non_alcoholic"
+    )
+
+    if alcoholic_count + non_alcoholic_count == party:
+
+        st.success(
+            "Beverage preference count matches party size."
+        )
+
+    else:
+
+        st.warning(
+            f"Please allocate all {int(party)} guests. "
+            f"Currently allocated: "
+            f"{int(alcoholic_count + non_alcoholic_count)}."
+        )
+
+    # STEP 3: OPTIONAL HOTEL TRANSPORT
+
+    st.markdown("### 3. Safe journey home")
+
+    st.write(
+        "We also provide an optional hotel transport facility "
+        "to help guests reach home safely after the celebration."
+    )
+
+    st.info(
+        f"Hotel transport charge: ₹{TRANSPORT_RATE:,} "
+        "per passenger. This is optional and is not an event registration fee."
+    )
 
     wants_transport = st.radio(
-        "Would you like to avail the hotel transport service?",
-        ["No", "Yes"],
+        "Would you like to avail of our hotel transport facility?",
+        ["Yes", "No"],
         horizontal=True,
         key="registration_transport_choice"
     )
@@ -365,11 +429,12 @@ elif page == "Guest registration":
     transport_passengers = 0
     transport_charge = 0
 
+    # STEP 4: TRANSPORT DETAILS ONLY IF YES
+
     if wants_transport == "Yes":
 
         st.success(
-            "Great! Please provide the details of the passengers "
-            "who require hotel transport."
+            "Great! Let's arrange your safe journey home."
         )
 
         transport_passengers = st.number_input(
@@ -381,103 +446,91 @@ elif page == "Guest registration":
             key="registration_transport_passengers"
         )
 
-        transport_charge = int(transport_passengers) * TRANSPORT_RATE
+        transport_charge = (
+            int(transport_passengers) * TRANSPORT_RATE
+        )
+
+        st.markdown("#### Transport arrangements")
+
+        destination = st.text_input(
+            "Destination / drop-off location *",
+            key="registration_destination"
+        )
+
+        departure = st.text_input(
+            "Expected departure time from hotel *",
+            placeholder="Example: 01:30 AM",
+            key="registration_departure"
+        )
+
+        transport_mode = st.selectbox(
+            "What type of transport assistance do you need?",
+            [
+                "Hotel-arranged cab",
+                "Hotel pickup / drop",
+                "Designated driver for my own car"
+            ],
+            key="registration_transport_mode"
+        )
+
+        driver_needed = (
+            transport_mode == "Designated driver for my own car"
+        )
+
+        transport_notes = st.text_area(
+            "Additional transport requirements",
+            key="registration_transport_notes"
+        )
 
         st.info(
-            f"Transport calculation: {int(transport_passengers)} "
+            f"Transport charge: {int(transport_passengers)} "
             f"passenger(s) × ₹{TRANSPORT_RATE:,} "
             f"= ₹{transport_charge:,}"
         )
 
     else:
 
+        destination = ""
+        departure = ""
+        transport_mode = "No hotel transport"
+        driver_needed = False
+        transport_notes = ""
+
         st.info(
-            "No hotel transport selected. Transport charge: ₹0."
+            "No hotel transport selected. "
+            "All transport questions are skipped. "
+            "Transport charge: ₹0."
         )
 
-    st.markdown("### Registration form")
+    # STEP 5: GUEST CONTACT DETAILS
+
+    st.markdown("### 4. Guest contact details")
 
     with st.form("guest_form", clear_on_submit=True):
 
-        name = st.text_input("Guest full name *")
+        name = st.text_input(
+            "Guest full name *"
+        )
 
         phone = st.text_input(
             "Indian mobile number *",
             placeholder="Enter 10-digit mobile number"
         )
 
-        st.markdown("#### Beverage preferences")
-
-        alcoholic_count = st.number_input(
-            "Number of guests preferring alcoholic beverages",
-            min_value=0,
-            max_value=30,
-            value=0,
-            step=1
-        )
-
-        non_alcoholic_count = st.number_input(
-            "Number of guests preferring non-alcoholic beverages",
-            min_value=0,
-            max_value=30,
-            value=int(party),
-            step=1
-        )
-
-        st.caption(
-            f"Beverage preference counts must add up to "
-            f"{int(party)} people."
-        )
-
-        # Transport questions appear only when the guest opts in.
-        if wants_transport == "Yes":
-
-            st.markdown("#### Hotel transport details")
-
-            destination = st.text_input(
-                "Destination / drop-off location *"
-            )
-
-            departure = st.text_input(
-                "Expected departure time from hotel *",
-                placeholder="Example: 01:30 AM"
-            )
-
-            transport_mode = st.selectbox(
-                "What type of transport assistance do you need?",
-                [
-                    "Hotel-arranged cab",
-                    "Hotel pickup / drop",
-                    "Designated driver for my own car"
-                ]
-            )
-
-            driver_needed = (
-                transport_mode == "Designated driver for my own car"
-            )
-
-            transport_notes = st.text_area(
-                "Additional transport requirements"
-            )
-
-        else:
-
-            destination = ""
-            departure = ""
-            transport_mode = "No hotel transport"
-            driver_needed = False
-            transport_notes = ""
-
         submitted = st.form_submit_button(
             "Register guest",
             type="primary"
         )
 
+    # STEP 6: VALIDATION AND SAVE
+
     if submitted:
 
         if not name.strip():
 
-            st.error("Please enter the guest's full name.")
+            st.error(
+                "Please enter the guest's full name."
+            )
 
         elif not valid_indian_mobile(phone):
 
@@ -493,24 +546,49 @@ elif page == "Guest registration":
                 "must add up to the total party size."
             )
 
-        elif wants_transport == "Yes" and transport_passengers > party:
+        elif (
+            wants_transport == "Yes"
+            and transport_passengers > party
+        ):
 
             st.error(
                 "Transport passenger count cannot exceed "
                 "the total party size."
             )
 
-        elif wants_transport == "Yes" and not destination.strip():
+        elif (
+            wants_transport == "Yes"
+            and not destination.strip()
+        ):
 
-            st.error("Please enter the transport destination.")
+            st.error(
+                "Please enter the transport destination."
+            )
 
-        elif wants_transport == "Yes" and not departure.strip():
+        elif (
+            wants_transport == "Yes"
+            and not departure.strip()
+        ):
 
-            st.error("Please enter the expected departure time.")
+            st.error(
+                "Please enter the expected departure time."
+            )
 
         else:
 
-            transport_flag = 1 if wants_transport == "Yes" else 0
+            transport_flag = (
+                1 if wants_transport == "Yes" else 0
+            )
+
+            saved_transport_passengers = (
+                int(transport_passengers)
+                if transport_flag == 1 else 0
+            )
+
+            saved_transport_charge = (
+                saved_transport_passengers * TRANSPORT_RATE
+                if transport_flag == 1 else 0
+            )
 
             execute("""
                 INSERT INTO guests(
@@ -544,31 +622,56 @@ elif page == "Guest registration":
                 int(alcoholic_count),
                 int(non_alcoholic_count),
                 transport_flag,
-                int(transport_passengers),
-                int(transport_charge),
-                int(transport_charge)
+                saved_transport_passengers,
+                saved_transport_charge,
+                saved_transport_charge
             ))
 
-            st.success("Guest registration completed successfully!")
+            st.success(
+                "Guest registration completed successfully!"
+            )
 
-            st.markdown("### Booking summary")
+            st.markdown("### Booking confirmation")
 
-            st.write(f"Guest: {name.strip()}")
-            st.write(f"Total party size: {int(party)}")
-            st.write(f"Hotel transport: {wants_transport}")
+            st.write(f"Guest name: {name.strip()}")
+            st.write(f"Total people: {int(party)}")
 
-            if wants_transport == "Yes":
+            st.write(
+                f"Alcoholic beverage preference: "
+                f"{int(alcoholic_count)}"
+            )
+
+            st.write(
+                f"Non-alcoholic beverage preference: "
+                f"{int(non_alcoholic_count)}"
+            )
+
+            st.write(
+                f"Hotel transport: {wants_transport}"
+            )
+
+            if transport_flag == 1:
 
                 st.write(
-                    f"Transport passengers: {int(transport_passengers)}"
+                    f"Transport passengers: "
+                    f"{saved_transport_passengers}"
                 )
 
-                st.write(f"Destination: {destination.strip()}")
-
-                st.write(f"Departure time: {departure.strip()}")
+                st.write(
+                    f"Destination: {destination.strip()}"
+                )
 
                 st.write(
-                    f"Transport charge: ₹{transport_charge:,}"
+                    f"Departure time: {departure.strip()}"
+                )
+
+                st.write(
+                    f"Transport preference: {transport_mode}"
+                )
+
+                st.write(
+                    f"Transport charge: "
+                    f"₹{saved_transport_charge:,}"
                 )
 
             else:
@@ -577,9 +680,12 @@ elif page == "Guest registration":
                 st.write("Transport charge: ₹0")
 
             st.caption(
-                "This is a transport charge calculation. "
-                "It does not confirm that payment has been received."
+                "Transport charges are calculated based on "
+                "the number of passengers requesting hotel transport. "
+                "This is not proof of payment."
             )
+
+    # STEP 7: REGISTRATION REGISTER
 
     st.markdown("### Guest registration register")
 
@@ -613,14 +719,18 @@ elif page == "Guest registration":
         )
 
         st.dataframe(
-            display_data.drop(columns=["transport_opt_in"]),
+            display_data.drop(
+                columns=["transport_opt_in"]
+            ),
             width="stretch",
             hide_index=True
         )
 
     else:
 
-        st.info("No guest registrations yet.")
+        st.info(
+            "No guest registrations yet."
+        )
 
 
 # ==================================================
@@ -640,7 +750,9 @@ elif page == "Driver management":
             placeholder="Enter 10-digit Indian mobile number"
         )
 
-        vehicle = st.text_input("Vehicle / registration")
+        vehicle = st.text_input(
+            "Vehicle / registration"
+        )
 
         destination = st.text_input(
             "Areas or destinations covered"
@@ -678,9 +790,13 @@ elif page == "Driver management":
                 destination.strip()
             ))
 
-            st.success("Driver added successfully.")
+            st.success(
+                "Driver added successfully."
+            )
 
-    drivers = rows("SELECT * FROM drivers ORDER BY name")
+    drivers = rows(
+        "SELECT * FROM drivers ORDER BY name"
+    )
 
     if drivers:
 
@@ -718,7 +834,9 @@ elif page == "Driver management":
                 (int(available), current["id"])
             )
 
-            st.success("Driver availability updated.")
+            st.success(
+                "Driver availability updated."
+            )
 
     else:
 
@@ -771,8 +889,13 @@ elif page == "Transport allocation":
 
             def score(d):
 
-                dest = (guest["destination"] or "").lower()
-                coverage = (d["destination"] or "").lower()
+                dest = (
+                    guest["destination"] or ""
+                ).lower()
+
+                coverage = (
+                    d["destination"] or ""
+                ).lower()
 
                 if dest and coverage and (
                     dest in coverage or coverage in dest
@@ -790,7 +913,9 @@ elif page == "Transport allocation":
                 reverse=True
             )
 
-            st.markdown("### Suggested available drivers")
+            st.markdown(
+                "### Suggested available drivers"
+            )
 
             st.caption(
                 "Suggestions use destination text matching and availability. "
@@ -845,7 +970,9 @@ elif page == "Transport allocation":
 
         else:
 
-            st.warning("No available drivers. Add drivers first.")
+            st.warning(
+                "No available drivers. Add drivers first."
+            )
 
     st.markdown("### Assignment register")
 
@@ -882,7 +1009,12 @@ elif page == "Transport allocation":
 
         status = st.selectbox(
             "Status",
-            ["Proposed", "Confirmed", "Completed", "Cancelled"]
+            [
+                "Proposed",
+                "Confirmed",
+                "Completed",
+                "Cancelled"
+            ]
         )
 
         if st.button("Update assignment"):
@@ -892,7 +1024,9 @@ elif page == "Transport allocation":
                 (status, ids[selected])
             )
 
-            st.success("Assignment status updated.")
+            st.success(
+                "Assignment status updated."
+            )
 
 
 # ==================================================
@@ -911,7 +1045,9 @@ elif page == "SOS assistance":
 
     with st.form("sos_form", clear_on_submit=True):
 
-        guest_name = st.text_input("Guest name *")
+        guest_name = st.text_input(
+            "Guest name *"
+        )
 
         phone = st.text_input(
             "Contact number",
@@ -934,7 +1070,9 @@ elif page == "SOS assistance":
             "Current location / venue area"
         )
 
-        details = st.text_area("Brief details")
+        details = st.text_area(
+            "Brief details"
+        )
 
         submit_sos = st.form_submit_button(
             "Raise SOS alert",
@@ -945,11 +1083,15 @@ elif page == "SOS assistance":
 
         if not guest_name.strip():
 
-            st.error("Please enter the guest name.")
+            st.error(
+                "Please enter the guest name."
+            )
 
         elif phone.strip() and not valid_indian_mobile(phone):
 
-            st.error("Enter a valid 10-digit Indian mobile number.")
+            st.error(
+                "Enter a valid 10-digit Indian mobile number."
+            )
 
         else:
 
@@ -974,7 +1116,9 @@ elif page == "SOS assistance":
                 datetime.now().isoformat(timespec="minutes")
             ))
 
-            st.error("SOS alert recorded for organiser attention.")
+            st.error(
+                "SOS alert recorded for organiser attention."
+            )
 
     alerts = rows(
         "SELECT * FROM alerts ORDER BY id DESC"
@@ -1003,7 +1147,12 @@ elif page == "SOS assistance":
 
         status = st.selectbox(
             "Alert status",
-            ["Open", "Acknowledged", "In progress", "Resolved"]
+            [
+                "Open",
+                "Acknowledged",
+                "In progress",
+                "Resolved"
+            ]
         )
 
         if st.button("Update SOS status"):
@@ -1013,11 +1162,15 @@ elif page == "SOS assistance":
                 (status, alert_map[selected])
             )
 
-            st.success("SOS status updated.")
+            st.success(
+                "SOS status updated."
+            )
 
     else:
 
-        st.info("No SOS alerts recorded yet.")
+        st.info(
+            "No SOS alerts recorded yet."
+        )
 
 
 # ==================================================
@@ -1034,7 +1187,9 @@ elif page == "Safe arrival":
 
     if not guests:
 
-        st.info("No guests are registered yet.")
+        st.info(
+            "No guests are registered yet."
+        )
 
     else:
 
@@ -1055,7 +1210,8 @@ elif page == "Safe arrival":
         )
 
         st.write(
-            f'**Expected departure:** {guest["departure"] or "Not provided"}'
+            f'**Expected departure:** '
+            f'{guest["departure"] or "Not provided"}'
         )
 
         st.write(
@@ -1065,7 +1221,10 @@ elif page == "Safe arrival":
 
         if (
             not guest["arrival_confirmed"]
-            and st.button("Confirm safe arrival", type="primary")
+            and st.button(
+                "Confirm safe arrival",
+                type="primary"
+            )
         ):
 
             execute(
@@ -1073,13 +1232,19 @@ elif page == "Safe arrival":
                 (guest["id"],)
             )
 
-            st.success("Safe arrival recorded.")
+            st.success(
+                "Safe arrival recorded."
+            )
 
         elif guest["arrival_confirmed"]:
 
-            st.success("This guest's safe arrival has already been confirmed.")
+            st.success(
+                "This guest's safe arrival has already been confirmed."
+            )
 
-    st.markdown("### Journeys awaiting confirmation")
+    st.markdown(
+        "### Journeys awaiting confirmation"
+    )
 
     pending = [
         g for g in guests
@@ -1102,7 +1267,9 @@ elif page == "Safe arrival":
 
     else:
 
-        st.info("No pending journeys.")
+        st.info(
+            "No pending journeys."
+        )
 
 
 # ==================================================
